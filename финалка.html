@@ -1,0 +1,1081 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Энергетическая карта Белгородской области</title>
+
+<link rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+* { box-sizing: border-box; }
+
+/* Заменяем маленький значок Leaflet на увеличенный российский триколор. */
+.leaflet-control-attribution .leaflet-attribution-flag {
+  display: none !important;
+}
+.leaflet-control-attribution a:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+}
+.leaflet-control-attribution a:first-child::before {
+  content: "";
+  display: inline-block;
+  width: 38px;
+  height: 25px;
+  flex: 0 0 38px;
+  border: 1px solid rgba(0,0,0,.25);
+  border-radius: 2px;
+  background: linear-gradient(to bottom,
+    #ffffff 0%, #ffffff 33.333%,
+    #0039a6 33.333%, #0039a6 66.666%,
+    #d52b1e 66.666%, #d52b1e 100%);
+  box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  vertical-align: middle;
+}
+
+.photo-wrap {
+  width: 112px;
+  height: 125px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #344d5d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d5e0e8;
+  font-size: 11px;
+  text-align: center;
+}
+
+.photo-wrap .detail-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #101820;
+  color: #eef3f7;
+}
+
+header {
+  height: 66px;
+  padding: 12px 20px;
+  background: #172633;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #344858;
+}
+
+header h1 {
+  font-size: 19px;
+  margin: 0;
+}
+
+header span {
+  color: #a9bdca;
+  font-size: 12px;
+}
+
+#layout {
+  display: flex;
+  height: calc(100vh - 66px);
+}
+
+#sidebar {
+  width: 480px;
+  min-width: 440px;
+  max-width: 48vw;
+  background: #172633;
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1px solid #344858;
+}
+
+#map {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: #dce4e8;
+}
+
+.section {
+  margin-bottom: 20px;
+}
+
+.section h2 {
+  font-size: 15px;
+  margin: 0 0 12px;
+  color: #fff;
+}
+
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 11px 0;
+  font-size: 14px;
+  color: #d5e0e8;
+}
+
+.layer input {
+  accent-color: #e8ad42;
+  width: 16px;
+  height: 16px;
+}
+
+button {
+  background: #263d4e;
+  color: white;
+  border: 1px solid #40596c;
+  border-radius: 7px;
+  padding: 9px 11px;
+  cursor: pointer;
+  margin: 3px;
+}
+
+button:hover {
+  background: #36546b;
+}
+
+.city-buttons {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+#districtStatus {
+  font-size: 12px;
+  color: #b7c8d3;
+  line-height: 1.5;
+}
+
+#details {
+  background: #203443;
+  border: 1px solid #3c5668;
+  border-radius: 10px;
+  padding: 13px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+#details h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.details-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.detail-photo {
+  width: 112px;
+  height: 125px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.details-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.details-text h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.details-text p {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-emoji {
+  width: 112px;
+  min-height: 115px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #344d5d, #172633);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+}
+
+.note {
+  color: #a9bdca;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.legend-item {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.leaflet-popup-content {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Отдельный, постоянно видимый раздел предложений */
+#proposals {
+  margin-top: 24px;
+  padding: 16px;
+  border: 2px solid #35b77a;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #1d3d3b, #203443 72%);
+  box-shadow: 0 8px 26px #0005;
+}
+#proposals h2 {
+  font-size: 19px;
+  line-height: 1.25;
+  color: #baf2d1;
+  margin: 0 0 8px;
+}
+.proposal-intro {
+  color: #c4d6d4;
+  font-size: 12px;
+  margin: 0 0 14px;
+}
+.proposal-card {
+  background: #142a34;
+  border: 1px solid #3b665d;
+  border-radius: 11px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.proposal-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: #1d3540;
+}
+.proposal-card-head img {
+  width: 104px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 7px;
+  flex-shrink: 0;
+  background: #344d5d;
+}
+.proposal-card-head h3 {
+  font-size: 15px;
+  line-height: 1.3;
+  margin: 0;
+  color: #fff;
+}
+.proposal-card-head small {
+  display: block;
+  color: #8fe0b0;
+  font-size: 10px;
+  margin-top: 5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.proposal-body { padding: 10px 12px 12px; }
+.proposal-body p {
+  font-size: 12px;
+  line-height: 1.48;
+  margin: 7px 0;
+  color: #d7e3e7;
+}
+.proposal-body b { color: #9de8ba; }
+.proposal-effect {
+  border-left: 3px solid #35b77a;
+  padding-left: 9px;
+  color: #c6f2d5 !important;
+}
+.proposal-disclaimer {
+  margin-top: 13px;
+  padding: 11px;
+  border-radius: 9px;
+  background: #e8ad4218;
+  border: 1px solid #e8ad4266;
+  color: #f2dcae;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media(max-width: 750px) {
+  #sidebar { max-width: none; }
+}
+
+@media(max-width: 750px) {
+  #layout { flex-direction: column; }
+  #sidebar {
+    width: 100%;
+    min-width: 0;
+    height: 43%;
+  }
+  #map { height: 57%; }
+  header h1 { font-size: 15px; }
+}
+
+/* Расчётный модуль */
+#calculations { margin: 20px 0; padding: 16px; border: 2px solid #4d9bd8; border-radius: 14px; background: linear-gradient(160deg,#1d3448,#203443); }
+#calculations h2 { margin:0 0 8px; color:#c8e7ff; font-size:19px; }
+.calc-intro { color:#b9cbd8; font-size:12px; line-height:1.5; margin:0 0 14px; }
+.calc-controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.calc-control { background:#142a39; padding:10px; border-radius:9px; }
+.calc-control label { display:block; font-size:11px; color:#b9cbd8; margin-bottom:7px; }
+.calc-control input { width:100%; accent-color:#55a9e8; }
+.calc-control output { display:block; color:#fff; font-weight:bold; font-size:16px; margin-top:5px; }
+.calc-metrics { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:12px; }
+.calc-metric { background:#142a39; border:1px solid #36566d; border-radius:9px; padding:11px; }
+.calc-metric span { display:block; color:#b9cbd8; font-size:10px; line-height:1.4; }
+.calc-metric strong { display:block; color:#fff; font-size:18px; margin-top:5px; }
+.calc-metric.green strong { color:#8ee0ae; }
+.calc-metric.blue strong { color:#8ecbff; }
+.calc-table-wrap { overflow-x:auto; margin-top:14px; }
+#settlementCalcTable { width:100%; border-collapse:collapse; font-size:11px; min-width:330px; }
+#settlementCalcTable th,#settlementCalcTable td { border-bottom:1px solid #40596c; padding:7px 5px; text-align:right; white-space:nowrap; }
+#settlementCalcTable th:first-child,#settlementCalcTable td:first-child { text-align:left; }
+#settlementCalcTable th { color:#b9dfff; }
+.calc-footnote { color:#a9bdca; font-size:10px; line-height:1.5; margin:12px 0 0; }
+.calc-toggle { display:flex; gap:8px; align-items:center; font-size:12px; color:#d5e0e8; margin-top:10px; }
+.calc-toggle input { accent-color:#55a9e8; }
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Энергетическая карта Белгородской области</h1>
+  <span>Интерактивная модель развития энергосистемы</span>
+</header>
+
+<div id="layout">
+
+<aside id="sidebar">
+
+  <div class="section">
+    <h2>Слои карты</h2>
+
+    <label class="layer">
+      <input type="checkbox" id="citiesCheck" checked>
+      Населённые пункты
+    </label>
+
+    <label class="layer">
+      <input type="checkbox" id="industryCheck" checked>
+     Заводы и предприятия
+    </label>
+
+    <label class="layer">
+      <input type="checkbox" id="districtsCheck" checked>
+      Административные границы
+    </label>
+
+    <label class="layer">
+      <input type="checkbox" id="energyCheck" checked>
+      Энергетика региона
+    </label>
+
+    <label class="layer">
+      <input type="checkbox" id="projectCheck" checked>
+      Предлагаемые объекты проекта
+    </label>
+  </div>
+
+  <div class="section">
+    <h2>Быстрый переход</h2>
+    <div class="city-buttons">
+      <button onclick="goTo(50.60,36.59)">Белгород</button>
+      <button onclick="goTo(51.30,37.84)">Старый Оскол</button>
+      <button onclick="goTo(51.28,37.53)">Губкин</button>
+      <button onclick="goTo(50.77,37.87)">Новый Оскол</button>
+      <button onclick="goTo(50.60,36.58)">Центр области</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Условные обозначения</h2>
+    <div class="legend-item">
+      <span class="dot" style="background:#3988d6"></span>
+      Населённые пункты
+    </div>
+    <div class="legend-item">
+      <span class="dot" style="background:#d58b39"></span>
+      Промышленные центры
+    </div>
+    <div class="legend-item">
+      <span class="dot" style="background:#d94b4b"></span>
+      Энергетика
+    </div>
+    <div class="legend-item">
+      <span class="dot" style="background:#35b77a"></span>
+      Предлагаемые объекты
+    </div>
+    <div class="legend-item">
+      <span class="dot" style="background:#e5b64a"></span>
+      Административные границы
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Административные границы</h2>
+    <div id="districtStatus">Подготовка загрузки границ...</div>
+    <button onclick="loadDistrictBoundaries()">Загрузить границы повторно</button>
+  </div>
+
+  <div class="section">
+    <h2>Информация об объекте</h2>
+    <div id="details">
+  <div class="details-row">
+    <img class="detail-photo"
+         src="https://belgorod.rirenergy.ru/upload/import-belgorod/medialibrary/bbb/bbbf51abc565d2c75cd084c80f920c3b.jpg"
+         alt="ГТ-ТЭЦ Луч"
+         referrerpolicy="no-referrer"
+         onerror="this.style.display='none'">
+
+    <div class="details-text">
+      <h3>Энергетическая карта</h3>
+      <p>На карте представлены предприятия и энергетические объекты Белгородской области.</p>
+      <p class="note">Нажми на завод, чтобы посмотреть фотографию, описание и наше предложение по модернизации.</p>
+    </div>
+  </div>
+</div>
+  </div>
+
+
+  <section id="calculations" class="section">
+    <h2>РАСЧЁТ ПОТРЕБЛЕНИЯ И ЭФФЕКТА ПРОЕКТА</h2>
+    <p class="calc-intro">Учебная модель бытового потребления по 18 населённым пунктам на карте. Меняй параметры — показатели пересчитаются автоматически.</p>
+    <div class="calc-controls">
+      <div class="calc-control"><label for="kwhPerPerson">Потребление на человека в год</label><input id="kwhPerPerson" type="range" min="1000" max="4000" step="100" value="2200"><output id="kwhOut">2 200 кВт·ч</output></div>
+      <div class="calc-control"><label for="efficiencyPct">Снижение потребления за счёт эффективности</label><input id="efficiencyPct" type="range" min="0" max="20" step="1" value="8"><output id="effOut">8%</output></div>
+      <div class="calc-control"><label for="solarPct">Доля потребления, покрываемая солнечной генерацией</label><input id="solarPct" type="range" min="0" max="20" step="1" value="5"><output id="solarOut">5%</output></div>
+      <div class="calc-control"><label for="tariff">Условный тариф, руб./кВт·ч</label><input id="tariff" type="range" min="3" max="15" step="0.5" value="7"><output id="tariffOut">7 руб.</output></div>
+    </div>
+    <label class="calc-toggle"><input id="storageEnabled" type="checkbox" checked> Учитывать накопитель: условное снижение пиков нагрузки до 5% (не экономия годовых кВт·ч)</label>
+    <div class="calc-metrics">
+      <div class="calc-metric"><span>Расчётное бытовое потребление в год</span><strong id="demandMetric">—</strong></div>
+      <div class="calc-metric green"><span>Экономия от энергоэффективности</span><strong id="effMetric">—</strong></div>
+      <div class="calc-metric blue"><span>Энергия от солнечных панелей, замещающая сеть</span><strong id="solarMetric">—</strong></div>
+      <div class="calc-metric"><span>Остаточная потребность из сети (сценарно)</span><strong id="gridMetric">—</strong></div>
+      <div class="calc-metric green"><span>Условная стоимость избегаемой покупки энергии в год</span><strong id="moneyMetric">—</strong></div>
+      <div class="calc-metric"><span>Изменение пиков нагрузки при накопителе</span><strong id="peakMetric">—</strong></div>
+    </div>
+    <div class="calc-table-wrap"><table id="settlementCalcTable"><thead><tr><th>Населённый пункт</th><th>Население*</th><th>Потребление, млн кВт·ч/год</th></tr></thead><tbody id="settlementRows"></tbody></table></div>
+    <p class="calc-footnote">* Население в таблице — ориентировочные демонстрационные значения, а не официальная статистика. Потребление рассчитано как население × выбранный расход на человека. Это оценка бытовой нагрузки перечисленных населённых пунктов, не полное потребление области и не расход заводов. Солнечная генерация замещает часть покупки из сети, но не уменьшает само потребление. Накопитель переносит энергию во времени и может сглаживать пики, но не производит электричество. Значение «до 5%» — условное допущение учебного сценария, а не подтверждённый результат. Тариф используется только для условной денежной оценки.</p>
+  </section>
+
+  <section id="proposals" class="section">
+    <h2>НАШИ ПРЕДЛОЖЕНИЯ ПО МОДЕРНИЗАЦИИ</h2>
+    <p class="proposal-intro">Отдельный проектный раздел: шесть предприятий, для каждого — своя идея повышения энергоэффективности.</p>
+
+    <article class="proposal-card">
+      <div class="proposal-card-head">
+        <img src="https://cemros.ru/upload/iblock/eb8/modify/resize/1165x0/webp/tojmcy32lk8frhbf240ti7mn476aa9p1.webp" alt="Белгородский цемент" loading="lazy" onerror="this.style.display='none'">
+        <div><h3>1. АО «Белгородский цемент»</h3><small>Цементное производство</small></div>
+      </div>
+      <div class="proposal-body">
+        <p><b>Энергетическая задача:</b> производство цемента связано с работой мощного вращающегося и транспортного оборудования, а также с высокими тепловыми затратами.</p>
+        <p><b>Наше решение:</b> установить цифровой учёт электроэнергии по основным участкам, модернизировать электроприводы и изучить возможность использования части отходящего тепла.</p>
+        <p class="proposal-effect"><b>Ожидаемый эффект:</b> лучшее понимание, где расходуется энергия, снижение потерь и более рациональная работа оборудования.</p>
+      </div>
+    </article>
+
+    <article class="proposal-card">
+      <div class="proposal-card-head">
+        <img src="https://belgormash.ru/wp-content/uploads/Gormash-foto5.jpg" alt="Гормаш" loading="lazy" onerror="this.style.display='none'">
+        <div><h3>2. АО «Гормаш» — Белгородский завод горного машиностроения</h3><small>Машиностроение</small></div>
+      </div>
+      <div class="proposal-body">
+        <p><b>Энергетическая задача:</b> станки, вентиляция, насосы и другое производственное оборудование создают переменную электрическую нагрузку.</p>
+        <p><b>Наше решение:</b> вести автоматический учёт по цехам, применять энергоэффективные электродвигатели и частотное управление там, где это допускает технологический процесс.</p>
+        <p class="proposal-effect"><b>Ожидаемый эффект:</b> сокращение необязательного расхода электричества и более точное планирование нагрузки.</p>
+      </div>
+    </article>
+
+    <article class="proposal-card">
+      <div class="proposal-card-head">
+        <img src="https://www.eprussia.ru/upload/medialibrary/42d/42d0310f5e552f6b939239ea971a451c.jpg" alt="Белэнергомаш — БЗЭМ" loading="lazy" onerror="this.style.display='none'">
+        <div><h3>3. ООО «Белэнергомаш — БЗЭМ»</h3><small>Энергетическое машиностроение</small></div>
+      </div>
+      <div class="proposal-body">
+        <p><b>Энергетическая задача:</b> производственные линии и металлообрабатывающее оборудование работают с разной интенсивностью в течение смены.</p>
+        <p><b>Наше решение:</b> внедрить систему мониторинга по производственным зонам, оптимизировать расписание энергоёмких операций и постепенно обновлять электроприводы.</p>
+        <p class="proposal-effect"><b>Ожидаемый эффект:</b> снижение пиковых нагрузок там, где график производства можно гибко планировать, и выявление неэффективных режимов.</p>
+      </div>
+    </article>
+
+    <article class="proposal-card">
+      <div class="proposal-card-head">
+        <img src="https://nashural.ru/assets/uploads/Stojlenskij-GOK-1.jpg" alt="Стойленский ГОК" loading="lazy" onerror="this.style.display='none'">
+        <div><h3>4. АО «Стойленский ГОК»</h3><small>Добыча и обогащение руды</small></div>
+      </div>
+      <div class="proposal-body">
+        <p><b>Энергетическая задача:</b> дробильное, конвейерное и насосное оборудование относится к крупным промышленным потребителям электроэнергии.</p>
+        <p><b>Наше решение:</b> анализировать графики нагрузки, применять эффективные приводы и прогнозировать потребление с помощью общей цифровой платформы.</p>
+        <p class="proposal-effect"><b>Ожидаемый эффект:</b> более равномерная нагрузка и возможность заранее замечать нерациональные режимы работы оборудования.</p>
+      </div>
+    </article>
+
+    <article class="proposal-card">
+      <div class="proposal-card-head">
+        <img src="https://fonar.tv/uploads/img/2020/10/15/6cab4d956f83476524791816b50adb65.jpg" alt="Лебединский ГОК" loading="lazy" onerror="this.style.display='none'">
+        <div><h3>5. АО «Лебединский ГОК»</h3><small>Горнодобывающее предприятие</small></div>
+      </div>
+      <div class="proposal-body">
+        <p><b>Энергетическая задача:</b> работа насосов, конвейеров и другого оборудования требует постоянного контроля энергопотребления.</p>
+        <p><b>Наше решение:</b> объединить данные учёта в цифровой системе, прогнозировать потребление и оценить применимость накопителей для сглаживания кратковременных пиков.</p>
+        <p class="proposal-effect"><b>Ожидаемый эффект:</b> повышение прозрачности энергозатрат и более обоснованное планирование режимов потребления.</p>
+      </div>
+    </article>
+
+    <article class="proposal-card">
+      <div class="proposal-card-head">
+        <img src="https://oskol.city/upload/resize_cache/iblock/a52/w45q8wld9gc2r0lspnl5s5p8s85xbtm3/856_569_1/OEMK_lider_sotsialnoy_effektivnosti.jpg" alt="ОЭМК" loading="lazy" onerror="this.style.display='none'">
+        <div><h3>6. Оскольский электрометаллургический комбинат (ОЭМК)</h3><small>Электрометаллургия</small></div>
+      </div>
+      <div class="proposal-body">
+        <p><b>Энергетическая задача:</b> электрометаллургические процессы и вспомогательные системы требуют значительных объёмов энергии и точного планирования нагрузки.</p>
+        <p><b>Наше решение:</b> внедрить цифровой мониторинг энергопотребления, анализировать графики нагрузки и оценить возможности использования вторичного тепла.</p>
+        <p class="proposal-effect"><b>Ожидаемый эффект:</b> более точный учёт энергозатрат, поиск резервов эффективности и улучшение планирования.</p>
+      </div>
+    </article>
+
+    <div class="proposal-disclaimer"><b>Важно:</b> это предложения для учебного проекта, а не подтверждённые аудиты предприятий. Перед внедрением потребуются реальные данные, обследование и расчёты специалистов. Проценты экономии не указываются, поскольку достоверных исходных данных по каждому заводу у нас нет.</div>
+  </section>
+
+  <p class="note">
+    Важно: промышленные и энергетические обозначения показывают
+    общие территории, а не точные координаты оборудования.
+    Новые объекты являются проектными предложениями, а не
+    существующими установками.
+  </p>
+
+</aside>
+
+<div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+// ------------------------------------
+// РАСЧЁТНАЯ МОДЕЛЬ БЫТОВОГО ПОТРЕБЛЕНИЯ
+// ------------------------------------
+const settlementStats = [
+  ['Белгород',333000],['Старый Оскол',221000],['Губкин',85000],['Новый Оскол',18000],
+  ['Чернянка',14000],['Разумное',20000],['Майский',8000],['Короча',6000],
+  ['Прохоровка',9000],['Борисовка',13000],['Томаровка',7000],['Ракитное',10000],
+  ['Ивня',7000],['Валуйки',33000],['Алексеевка',37000],['Волоконовка',10000],
+  ['Красное',5000],['Шебекино',40000]
+];
+const fmt = n => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n);
+function recalculateModel(){
+  const perPerson = Number(document.getElementById('kwhPerPerson').value);
+  const effPct = Number(document.getElementById('efficiencyPct').value)/100;
+  const solarPct = Number(document.getElementById('solarPct').value)/100;
+  const tariff = Number(document.getElementById('tariff').value);
+  const storage = document.getElementById('storageEnabled').checked;
+  const population = settlementStats.reduce((s,x)=>s+x[1],0);
+  const demand = population * perPerson;
+  const efficiencySaving = demand * effPct;
+  const afterEfficiency = demand - efficiencySaving;
+  const solarGeneration = afterEfficiency * solarPct;
+  const gridDemand = afterEfficiency - solarGeneration;
+  const avoidedPurchase = efficiencySaving + solarGeneration;
+  document.getElementById('kwhOut').textContent = fmt(perPerson)+' кВт·ч';
+  document.getElementById('effOut').textContent = fmt(effPct*100)+'%';
+  document.getElementById('solarOut').textContent = fmt(solarPct*100)+'%';
+  document.getElementById('tariffOut').textContent = fmt(tariff)+' руб.';
+  document.getElementById('demandMetric').textContent = fmt(demand/1e6)+' млн кВт·ч';
+  document.getElementById('effMetric').textContent = fmt(efficiencySaving/1e6)+' млн кВт·ч';
+  document.getElementById('solarMetric').textContent = fmt(solarGeneration/1e6)+' млн кВт·ч';
+  document.getElementById('gridMetric').textContent = fmt(gridDemand/1e6)+' млн кВт·ч';
+  document.getElementById('moneyMetric').textContent = fmt(avoidedPurchase*tariff/1e6)+' млн руб.';
+  document.getElementById('peakMetric').textContent = storage ? 'до 5%*' : 'не учитывается';
+  document.getElementById('settlementRows').innerHTML = settlementStats.map(([name,pop])=>`<tr><td>${name}</td><td>${fmt(pop)}</td><td>${fmt(pop*perPerson/1e6)}</td></tr>`).join('');
+}
+['kwhPerPerson','efficiencyPct','solarPct','tariff','storageEnabled'].forEach(id=>document.getElementById(id).addEventListener('input',recalculateModel));
+recalculateModel();
+
+// ------------------------------------
+// 1. СОЗДАНИЕ КАРТЫ
+// ------------------------------------
+
+const map = L.map('map').setView([50.75, 37.25], 8);
+
+L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  {
+    maxZoom: 19,
+    attribution: 'Tiles © Esri'
+  }
+).addTo(map);
+
+// ------------------------------------
+// 2. СЛОИ
+// ------------------------------------
+
+const cities = L.layerGroup().addTo(map);
+const industry = L.layerGroup().addTo(map);
+const districts = L.layerGroup().addTo(map);
+const energy = L.layerGroup().addTo(map);
+const project = L.layerGroup().addTo(map);
+
+// ------------------------------------
+// 3. ОТКРЫТИЕ КАРТОЧКИ
+// ------------------------------------
+
+
+function showDetails(title, imageOrEmoji, description, note = '') {
+  const visual = imageOrEmoji.startsWith('http')
+    ? `
+      <div class="photo-wrap">
+        <img class="detail-photo"
+             src="${imageOrEmoji}"
+             alt="${title}"
+             loading="lazy"
+             referrerpolicy="no-referrer"
+             onerror="this.onerror=null;this.parentElement.textContent='Фотография временно недоступна';">
+      </div>
+    `
+    : `<div class="detail-emoji">${imageOrEmoji}</div>`;
+
+  document.getElementById('details').innerHTML = `
+    <div class="details-row">
+      ${visual}
+      <div class="details-text">
+        <h3>${title}</h3>
+        <p>${description}</p>
+        <p class="note">${note}</p>
+      </div>
+    </div>
+  `;
+}
+// ------------------------------------
+// 4. СОЗДАНИЕ МАРКЕРОВ
+// ------------------------------------
+
+function addMarker(layer, lat, lon, title, emoji, description, note = '') {
+  const marker = L.circleMarker([lat, lon], {
+    radius: 8,
+    color: '#ffffff',
+    weight: 2,
+    fillColor: getColor(layer),
+    fillOpacity: 1
+  }).addTo(layer);
+
+  marker.bindTooltip(title);
+
+  marker.on('click', () => {
+    showDetails(title, emoji, description, note);
+  });
+
+  return marker;
+}
+
+function getColor(layer) {
+  if (layer === cities) return '#3988d6';
+  if (layer === industry) return '#d58b39';
+  if (layer === energy) return '#d94b4b';
+  return '#35b77a';
+}
+
+// ------------------------------------
+// 5. НАСЕЛЁННЫЕ ПУНКТЫ
+// ------------------------------------
+
+const cityData = [
+  [50.60,36.59,'Белгород'],
+  [51.30,37.84,'Старый Оскол'],
+  [51.28,37.53,'Губкин'],
+  [50.77,37.87,'Новый Оскол'],
+  [50.64,38.00,'Чернянка'],
+  [50.59,36.58,'Разумное'],
+  [50.55,36.57,'Майский'],
+  [50.98,36.50,'Короча'],
+  [50.80,37.19,'Прохоровка'],
+  [50.63,35.38,'Борисовка'],
+  [50.65,35.66,'Томаровка'],
+  [50.48,36.12,'Ракитное'],
+  [50.63,37.38,'Ивня'],
+  [50.42,37.60,'Валуйки'],
+  [50.20,38.10,'Алексеевка'],
+  [50.65,38.00,'Волоконовка'],
+  [50.32,37.85,'Красное'],
+  [50.53,37.20,'Шебекино']
+];
+
+cityData.forEach(item => {
+  const marker = addMarker(
+    cities,
+    item[0],
+    item[1],
+    item[2],
+    '🏘️',
+    'Населённый пункт Белгородской области. На карте показано его общее расположение.',
+    'Маркер обозначает населённый пункт, а не отдельные дома.'
+  );
+
+  // При нажатии на населённый пункт показываем его индивидуальную оценку потребления.
+  marker.off('click');
+  marker.on('click', () => {
+    const stats = settlementStats.find(row => row[0] === item[2]);
+    if (!stats) return;
+    const population = stats[1];
+    const perPerson = Number(document.getElementById('kwhPerPerson').value);
+    const annual = population * perPerson;
+    const daily = annual / 365;
+    showDetails(
+      item[2],
+      '🏘️',
+      `<b>Оценочное население:</b> ${fmt(population)} человек.<br>` +
+      `<b>Расчётное бытовое потребление за год:</b> ${fmt(annual / 1e6)} млн кВт·ч.<br>` +
+      `<b>В среднем за сутки:</b> ${fmt(daily)} кВт·ч.<br>` +
+      `<b>На одного жителя:</b> ${fmt(perPerson)} кВт·ч в год.`,
+      'Это учебная оценка бытового потребления: население × выбранное потребление на человека. Она не включает заводы, транспорт и другие нагрузки и не является официальной статистикой. Изменение ползунка «Потребление на человека в год» пересчитывает значение при следующем нажатии на маркер.'
+    );
+  });
+});
+
+
+// ------------------------------------
+// 6. ЗАВОДЫ И ПРЕДПРИЯТИЯ
+// ------------------------------------
+
+const industryData = [
+
+  {
+    lat: 50.60,
+    lon: 36.59,
+    name: 'АО «Белгородский цемент»',
+    photo: 'https://cemros.ru/upload/iblock/eb8/modify/resize/1165x0/webp/tojmcy32lk8frhbf240ti7mn476aa9p1.webp',
+    description: 'Предприятие по производству цемента. Производственный процесс включает подготовку сырья, обжиг и помол.',
+    proposal: 'НАШЕ ПРЕДЛОЖЕНИЕ: установить систему контроля энергопотребления, модернизировать электроприводы оборудования, рассмотреть утилизацию части отходящего тепла и солнечные панели на подходящих площадках.'
+  },
+
+  {
+    lat: 50.615,
+    lon: 36.53,
+    name: 'АО «Гормаш» — Белгородский завод горного машиностроения',
+    photo: 'https://belgormash.ru/wp-content/uploads/Gormash-foto5.jpg',
+    description: 'Машиностроительное предприятие. Производит буровой инструмент и запасные части для карьерной техники.',
+    proposal: 'НАШЕ ПРЕДЛОЖЕНИЕ: внедрить автоматический учёт электроэнергии по производственным участкам, установить энергоэффективные электродвигатели и частотное управление вентиляцией и насосами.'
+  },
+
+  {
+    lat: 50.59,
+    lon: 36.58,
+    name: 'ООО «Белэнергомаш — БЗЭМ»',
+    photo: 'https://www.eprussia.ru/upload/medialibrary/42d/42d0310f5e552f6b939239ea971a451c.jpg',
+    description: 'Предприятие энергетического машиностроения. Выпускает трубопроводные элементы, котельное оборудование и металлоконструкции.',
+    proposal: 'НАШЕ ПРЕДЛОЖЕНИЕ: внедрить интеллектуальную систему учёта электроэнергии, оптимизировать график работы энергоёмкого оборудования, модернизировать электроприводы и использовать рекуперацию тепла.'
+  },
+
+  {
+    lat: 51.30,
+    lon: 37.84,
+    name: 'АО «Стойленский ГОК»',
+    photo: 'https://nashural.ru/assets/uploads/Stojlenskij-GOK-1.jpg',
+    description: 'Горно-обогатительный комбинат в районе Старого Оскола. Занимается добычей и переработкой железной руды.',
+    proposal: 'НАШЕ ПРЕДЛОЖЕНИЕ: внедрить интеллектуальное управление энергопотреблением дробильного и транспортного оборудования, использовать энергоэффективные приводы и накопители для сглаживания пиков нагрузки.'
+  },
+
+  {
+    lat: 51.28,
+    lon: 37.53,
+    name: 'АО «Лебединский ГОК»',
+    photo: 'https://fonar.tv/uploads/img/2020/10/15/6cab4d956f83476524791816b50adb65.jpg',
+    description: 'Горно-обогатительный комбинат в Губкинском районе. Одно из крупных предприятий железорудной промышленности региона.',
+    proposal: 'НАШЕ ПРЕДЛОЖЕНИЕ: внедрить систему прогнозирования энергопотребления, модернизировать электроприводы насосов и конвейеров, а также рассмотреть применение накопителей энергии.'
+  },
+
+  {
+    lat: 51.30,
+    lon: 37.84,
+    name: 'Оскольский электрометаллургический комбинат (ОЭМК)',
+    photo: 'https://oskol.city/upload/resize_cache/iblock/a52/w45q8wld9gc2r0lspnl5s5p8s85xbtm3/856_569_1/OEMK_lider_sotsialnoy_effektivnosti.jpg',
+    description: 'Металлургическое предприятие Старого Оскола. Производит металлопродукцию и осуществляет электрометаллургическую переработку.',
+    proposal: 'НАШЕ ПРЕДЛОЖЕНИЕ: внедрить цифровой мониторинг энергопотребления, оптимизировать графики работы оборудования, использовать вторичное тепло и повысить эффективность электроприводов.'
+  }
+
+];
+
+industryData.forEach(item => {
+  addMarker(
+    industry,
+    item.lat,
+    item.lon,
+    item.name,
+    item.photo,
+    item.description,
+    item.proposal +
+    ' Координата на карте приблизительная и обозначает район предприятия, а не расположение конкретного оборудования.'
+  );
+});
+// Дополнительные промышленные предприятия Белгородской области
+
+addMarker(
+  industry,
+  51.27,
+  37.54,
+  'Лебединский ГОК',
+  'https://fonar.tv/uploads/img/2022/08/30/630e29b2b0e05.jpg',
+  'Горно-обогатительный комбинат в Губкине. Занимается добычей и обогащением железной руды, производством железорудного сырья.',
+  'Предложение проекта: внедрение систем учёта энергопотребления, оптимизация работы электродвигателей и насосов, использование накопителей энергии.'
+);
+
+addMarker(
+  industry,
+  51.31,
+  37.84,
+  'Стойленский ГОК',
+  'https://abireg.ru/newsimages/slimg/895/89597.jpg',
+  'Горно-обогатительный комбинат в районе Старого Оскола. Основное направление — добыча и переработка железной руды.',
+  'Предложение проекта: интеллектуальное управление нагрузкой, энергоэффективные приводы и прогнозирование потребления электроэнергии.'
+);
+
+addMarker(
+  industry,
+  51.29,
+  37.88,
+  'ОЭМК им. А.А. Угарова',
+  '🏭',
+  'Оскольский электрометаллургический комбинат в Старом Осколе. Производит сталь и металлический прокат.',
+  'Предложение проекта: анализ графиков потребления, оптимизация энергозатрат и использование систем накопления энергии.'
+);
+
+addMarker(
+  industry,
+  51.32,
+  37.91,
+  'Осколцемент',
+  '🏭',
+  'Цементный завод в Старом Осколе. Производит цемент и строительные материалы.',
+  'Предложение проекта: мониторинг энергопотребления, модернизация приводов и рассмотрение возможности утилизации тепла.'
+);
+// ------------------------------------
+// 7. ЭНЕРГЕТИКА РЕГИОНА
+// ------------------------------------
+
+
+addMarker(
+  energy,
+  50.60,
+  36.59,
+  'ГТ-ТЭЦ «Луч» — газовая электростанция',
+  'https://belgorod.rirenergy.ru/upload/import-belgorod/medialibrary/bbb/bbbf51abc565d2c75cd084c80f920c3b.jpg',
+  'Газотурбинная теплоэлектроцентраль в Белгороде. Использует природный газ для выработки электрической и тепловой энергии.',
+  'По данным РИР Энерго, установленная электрическая мощность станции — 60 МВт, тепловая — 62,4 Гкал/ч.'
+);
+
+// ------------------------------------
+// 8. ПРЕДЛАГАЕМЫЕ ОБЪЕКТЫ ПРОЕКТА
+// ------------------------------------
+
+const projectData = [
+  {
+    lat: 50.60,
+    lon: 36.59,
+    name: 'Проектный энергетический узел',
+    emoji: '🔋',
+    description: 'Предлагается использовать систему накопления электроэнергии для временного покрытия части нагрузки и повышения гибкости энергоснабжения.'
+  },
+  {
+    lat: 51.30,
+    lon: 37.84,
+    name: 'Проектная солнечная генерация',
+    emoji: '☀️',
+    description: 'Предлагается рассмотреть возможность установки солнечных панелей для локальной выработки электроэнергии.'
+  },
+  {
+    lat: 51.28,
+    lon: 37.53,
+    name: 'Проектная система накопления',
+    emoji: '🔋',
+    description: 'Предлагается рассмотреть накопитель энергии, который сможет сохранять избыток выработки и отдавать его при повышенной потребности.'
+  },
+  {
+    lat: 50.77,
+    lon: 37.87,
+    name: 'Цифровой центр управления',
+    emoji: '💻',
+    description: 'Программная система для анализа потребления, прогнозирования нагрузки и координации распределённых источников энергии.'
+  }
+];
+
+projectData.forEach(item => {
+  addMarker(
+    project,
+    item.lat,
+    item.lon,
+    item.name,
+    item.emoji,
+    item.description,
+    'Это условное место для демонстрации идеи. Оно не является утверждённой площадкой строительства.'
+  );
+});
+
+// ------------------------------------
+// 9. ПЕРЕКЛЮЧЕНИЕ СЛОЁВ
+// ------------------------------------
+
+function connectCheckbox(id, layer) {
+  document.getElementById(id).addEventListener('change', function() {
+    if (this.checked) {
+      map.addLayer(layer);
+    } else {
+      map.removeLayer(layer);
+    }
+  });
+}
+
+connectCheckbox('citiesCheck', cities);
+connectCheckbox('industryCheck', industry);
+connectCheckbox('districtsCheck', districts);
+connectCheckbox('energyCheck', energy);
+connectCheckbox('projectCheck', project);
+
+// ------------------------------------
+// 10. ПЕРЕХОД К ГОРОДУ
+// ------------------------------------
+
+function goTo(lat, lon) {
+  map.setView([lat, lon], 11);
+}
+
+// ------------------------------------
+// 11. ЗАГРУЗКА АДМИНИСТРАТИВНЫХ ГРАНИЦ
+// ------------------------------------
+
+async function loadDistrictBoundaries() {
+  const status = document.getElementById('districtStatus');
+
+  status.textContent = 'Загружаем административные границы...';
+
+  districts.clearLayers();
+
+  const query = `
+    [out:json][timeout:60];
+    (
+      relation["boundary"="administrative"]
+      ["admin_level"~"^(4|6|7|8|9|10)$"]
+      (49.5,34.0,52.5,39.5);
+    );
+    out geom;
+  `;
+
+  const servers = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter'
+  ];
+
+  let data = null;
+
+  for (const server of servers) {
+    try {
+      status.textContent = 'Пробуем сервер OpenStreetMap...';
+
+      const response = await fetch(server, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: 'data=' + encodeURIComponent(query)
+      });
+
+      if (!response.ok) {
+        continue;
+      }
+
+      const result = await response.json();
+
+      if (result.elements && result.elements.length > 0) {
+        data = result;
+        break;
+      }
+
+    } catch (error) {
+      console.warn('Ошибка сервера границ:', server, error);
+    }
+  }
+
+  if (!data) {
+    status.textContent =
+      'Не удалось получить границы. Проверь интернет или попробуй позже.';
+    return;
+  }
+
+  let count = 0;
+
+  data.elements.forEach(relation => {
+    if (!relation.members) return;
+
+    const name = relation.tags?.name || 'Административная граница';
+    const level = relation.tags?.admin_level || '';
+
+    relation.members.forEach(member => {
+      if (!member.geometry || member.geometry.length < 2) return;
+
+      const coordinates = member.geometry.map(point => [
+        point.lat,
+        point.lon
+      ]);
+
+      const color = level === '4' ? '#e5b64a' : '#d58b39';
+      const weight = level === '4' ? 4 : 2;
+
+      L.polyline(coordinates, {
+        color: color,
+        weight: weight,
+        opacity: 0.75,
+        dashArray: level === '4' ? null : '5, 5'
+      })
+      .bindPopup(
+        `<b>${name}</b><br>Уровень границы: ${level}`
+      )
+      .addTo(districts);
+
+      count++;
+    });
+  });
+
+  if (count > 0) {
+    status.textContent =
+      `Загружено участков границ: ${count}.`;
+  } else {
+    status.textContent =
+      'Данные получены, но линии границ не найдены.';
+  }
+}
+
+// ------------------------------------
+// 12. ЗАПУСК
+// ------------------------------------
+
+loadDistrictBoundaries();
+
+</script>
+</body>
+</html>
